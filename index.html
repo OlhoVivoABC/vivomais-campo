@@ -349,7 +349,7 @@ function init(){
   render();
 }
 
-let pend=null;const REPO='OlhoVivoABC/olhovivo-abcmogi',FILE='data.json';
+let pend=null;const REPO='OlhoVivoABC/vivomais-campo',FILE='data.json';
 function openA(){$('#ovA').classList.add('on');document.body.style.overflow='hidden';if(!$('#aDate').value){const t=new Date();$('#aDate').value=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
   $('#aLast').textContent=D&&D.enviadoEm?'Última publicação: '+D.enviadoEm+' (dados até '+D.atualizado+').':'Base atual: dados até '+(D?D.atualizado:'–')+'.';$('#aX').focus()}
 function closeA(){$('#ovA').classList.remove('on');if(!st.cl)document.body.style.overflow='';if(location.hash==='#atualizar')history.replaceState(null,'',location.pathname+location.search)}
