@@ -67,6 +67,7 @@ button,select,input{font:inherit;color:inherit}
   </div>
   <label class="fld">Dia<select id="fDia"></select></label>
   <label class="fld">MO<select id="fMo"><option value="-1">Todas</option></select></label>
+  <label class="fld">Gerência SR<select id="fGr"><option value="-1">Todas</option><option value="0">Juliano de Morais</option><option value="1">Robinson Cristovam dos Santos</option></select></label>
   <label class="fld">Parceira<select id="fPa"><option value="-1">Todas</option></select></label>
 </div></nav>
 
@@ -101,6 +102,14 @@ button,select,input{font:inherit;color:inherit}
 .trk div{height:100%;background:var(--p);border-radius:6px}
 .rk .v{text-align:right;font-weight:700;font-size:14px}
 .rk.low .trk div{background:var(--m)}
+.gtit{font:700 13px Inter;color:var(--mut);margin:14px 0 2px;padding:0 6px}
+.gtit b{color:var(--pl)}
+#spcGer{display:grid;gap:6px;margin-bottom:6px}
+.gb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;text-align:left;width:100%}
+.gb[aria-pressed=true]{border-color:var(--m);box-shadow:inset 0 0 0 1px var(--m)}
+.gb .trk{grid-column:1/-1;height:8px}
+.gb small{color:var(--mut);font-size:12px}
+.cg{display:block;color:var(--mut);font-size:12px;font-weight:400}
 .mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .mini div{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:12.5px;color:var(--mut)}
 .mini b{display:block;font:800 20px Montserrat;color:var(--pl)}
@@ -112,7 +121,7 @@ button,select,input{font:inherit;color:inherit}
     <span style="font-size:13px;color:var(--mut)">Clique num cluster para ver os técnicos</span>
   </div>
   <div class="fgrid">
-    <div class="card"><h3>Adesão casa cliente por cluster</h3><div class="mini" id="spcMini"></div><div id="spcRank"></div></div>
+    <div class="card"><h3>Adesão casa cliente por cluster</h3><div class="mini" id="spcMini"></div><div id="spcGer"></div><div id="spcRank"></div></div>
     <div class="card"><h3>Evolução diária · São Paulo Capital</h3><div class="fig" id="spcFig"><svg></svg></div><div class="lg" id="spcLg"></div></div>
   </div>
 </div></section>
@@ -299,7 +308,13 @@ const fn=v=>v.toLocaleString('pt-BR');
 const fd=s=>s.slice(8,10)+'/'+s.slice(5,7);
 const SPC='SAO PAULO CAPITAL';
 const nice=s=>s.toLowerCase().replace(/(^|\s|\/)(\S)/g,(m,a,b)=>a+b.toUpperCase()).replace(/\bSao\b/g,'São').replace(/\bAbc\b/,'ABC').replace(/\bSe\b/,'Sé').replace(/\bSto\b/,'Sto.');
-let D,st={p:'1',end:0,mo:-1,pa:-1,cl:null,f:'all',q:'',sort:6,dir:1};
+const GER=['Juliano de Morais','Robinson Cristovam dos Santos'];
+const JUL=['ABC','MOGI DAS CRUZES','GUARULHOS','SANTANA TREMEMBE','SAUDE','PAULISTA JARDINS','SE SAO MATHEUS','CARRAO ITAQUERA'];
+const norm=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+let GC=[];
+function gerOf(ri,ci){return ri===D.spc?GC[ci]:-1}
+function fillGer(){GC=D.cls.map(c=>{const n=norm(c);return JUL.some(j=>n===j||n.startsWith(j+' '))?0:1})}
+let D,st={p:'1',end:0,mo:-1,pa:-1,gr:-1,cl:null,f:'all',q:'',sort:6,dir:1};
 
 let inited=false;
 function setData(d,label){D=d;$('#src').textContent=label;if(!inited){inited=true;init()}else{closeP();st.end=D.dates.length-1;fillSel();render()}}
@@ -309,7 +324,7 @@ function fillSel(){
   $('#fDia').innerHTML=D.dates.map((x,i)=>`<option value="${i}">${fd(x)}/${x.slice(0,4)}</option>`).reverse().join('');
   $('#fMo').innerHTML='<option value="-1">Todas</option>'+D.mos.map((x,i)=>`<option value="${i}">${esc(x)}</option>`).join('');st.mo=-1;
   $('#fPa').innerHTML='<option value="-1">Todas</option>'+D.parcs.map((x,i)=>[x,i]).sort((a,b)=>a[0].localeCompare(b[0])).map(([x,i])=>`<option value="${i}">${esc(x)}</option>`).join('');st.pa=-1;
-  D.spc=D.regs.indexOf(SPC);
+  D.spc=D.regs.indexOf(SPC);fillGer();
   $('#foot').textContent=`Fonte: VIVO Report Status de Adesão consolidado · dados atualizados até ${D.atualizado} (último dia com produção: ${fd(D.dates.at(-1))}) · ${fn(D.techs.length)} técnicos na base desde ${fd(D.dates[0])}.`;
 }
 function init(){
@@ -322,7 +337,9 @@ function init(){
   $('#fDia').onchange=e=>{st.end=+e.target.value;render()};
   $('#fMo').onchange=e=>{st.mo=+e.target.value;render()};
   $('#fPa').onchange=e=>{st.pa=+e.target.value;render()};
+  $('#fGr').onchange=e=>{st.gr=+e.target.value;render()};
   $('#regList').onclick=e=>{const c=e.target.closest('[data-c]');if(c)openCl(+c.dataset.c,+c.dataset.r)};
+  $('#spcGer').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;const g=+b.dataset.g;st.gr=st.gr===g?-1:g;$('#fGr').value=st.gr;render()};
   $('#spcRank').onclick=e=>{const c=e.target.closest('[data-c]');if(c)openCl(+c.dataset.c,D.spc)};
   $('#pX').onclick=closeP;$('#ov').onclick=e=>{if(e.target.id==='ov')closeP()};
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeP();closeA()}});
@@ -374,9 +391,10 @@ async function publish(){
   }catch(e){amsg('Falha ao publicar: '+(e&&e.message||e)+'.',null,true);$('#aPub').disabled=false}
 }
 function range(end=st.end){const n=st.p==='all'?end+1:+st.p;return[Math.max(0,end-n+1),end]}
-const okF=r=>(st.mo<0||r[3]===st.mo)&&(st.pa<0||r[4]===st.pa);
+const okF=r=>(st.mo<0||r[3]===st.mo)&&(st.pa<0||r[4]===st.pa)&&(st.gr<0||gerOf(r[1],r[2])===st.gr);
+const okT=x=>(st.mo<0||x[5]===st.mo)&&(st.pa<0||x[4]===st.pa)&&(st.gr<0||gerOf(x[2],x[3])===st.gr);
 function sum(pred,[a,b]){const o={n:0,acc:0,alta:0,aa:0};for(const r of D.agg)if(r[0]>=a&&r[0]<=b&&okF(r)&&pred(r)){o.n+=r[5];o.acc+=r[6];o.alta+=r[7];o.aa+=r[8]}o.p=pct(o.acc,o.n);o.pa=pct(o.aa,o.alta);return o}
-function uniq(pred,[a,b]){let t=0,k=0;for(const x of D.techs){if((st.mo>=0&&x[5]!==st.mo)||(st.pa>=0&&x[4]!==st.pa)||!pred(x))continue;const s=x[10].slice(a,b+1);if(/[12]/.test(s)){t++;if(s.includes('2'))k++}}return{t,k}}
+function uniq(pred,[a,b]){let t=0,k=0;for(const x of D.techs){if(!okT(x)||!pred(x))continue;const s=x[10].slice(a,b+1);if(/[12]/.test(s)){t++;if(s.includes('2'))k++}}return{t,k}}
 function prev(){const[a,b]=range();const n=b-a+1;return a-n>=0?[a-n,a-1]:null}
 function delta(cur,p){if(!p||isNaN(cur)||isNaN(p))return'';const d=(cur-p)*100;const c=d>=0?'up':'dn';return`<span class="${c}">${d>=0?'▲':'▼'} ${Math.abs(d).toLocaleString('pt-BR',{maximumFractionDigits:1})} p.p.</span>`}
 function label(){const[a,b]=range();return a===b?fd(D.dates[b]):`${fd(D.dates[a])} a ${fd(D.dates[b])}`}
@@ -395,7 +413,8 @@ function render(){
   $('#kpiNote').textContent=one?'':'Em períodos de vários dias, o % de adesão soma técnico-dia: acessos ÷ técnicos com produção em cada dia.';
   const sp=sum(r=>r[1]===D.spc,R);
   if(D.spc<0)D.spc=-99;
-  $('#headline').innerHTML=`Adesão à ferramenta em ${esc(label())}: <span class="hl">${fp(s.p)}</span> no Brasil e ${fp(sp.p)} em São Paulo Capital`;
+  $('#headline').innerHTML=st.gr>=0?`Adesão à ferramenta em ${esc(label())}: <span class="hl">${fp(s.p)}</span> na Gerência SR de ${esc(GER[st.gr])}`:`Adesão à ferramenta em ${esc(label())}: <span class="hl">${fp(s.p)}</span> no Brasil e ${fp(sp.p)} em São Paulo Capital`;
+  $('#eT').textContent=st.gr>=0?'Evolução diária · Gerência SR '+GER[st.gr]:'Evolução diária · Brasil';
   $('#sub').textContent=`${fn(s.acc)} acessos entre ${fn(s.n)} ${one?'técnicos':'técnico-dias'} com produção em casa cliente. Dados atualizados até ${D.atualizado}.`;
   spcBlock(R,P);regList(R,P);
   chart($('#brFig svg'),$('#brLg'),all);
@@ -405,8 +424,12 @@ function clusters(ri,R){const m={};for(const r of D.agg){if(r[1]!==ri||r[0]<R[0]
 function spcBlock(R,P){
   const s=sum(r=>r[1]===D.spc,R),u=uniq(x=>x[2]===D.spc,R),ps=P&&sum(r=>r[1]===D.spc,P);
   $('#spcMini').innerHTML=`<div>${R[0]===R[1]?'Técnicos':'Técnicos únicos'}<b class="num">${fn(R[0]===R[1]?s.n:u.t)}</b></div><div>Adesão casa cliente<b class="num">${fp(s.p)}</b>${delta(s.p,ps&&ps.p)}</div><div>Adesão altas<b class="num">${fp(s.pa)}</b>${delta(s.pa,ps&&ps.pa)}</div>`;
-  const cs=clusters(D.spc,R).sort((a,b)=>b.p-a.p),mx=Math.max(...cs.map(c=>c.p),.0001);
-  $('#spcRank').innerHTML=cs.length?cs.map(c=>`<button class="rk${c.p<s.p?' low':''}" data-c="${c.c}" title="${esc(D.cls[c.c])}: ${fn(c.acc)} de ${fn(c.n)}"><span class="nm">${esc(nice(D.cls[c.c]))}</span><span class="trk"><div style="width:${(c.p/mx*100).toFixed(1)}%"></div></span><span class="v num">${fp(c.p)}</span></button>`).join('')+`<p style="font-size:12.5px;color:var(--mut);margin:8px 0 0"><span style="color:var(--m)">■</span> abaixo da média da Capital (${fp(s.p)})</p>`:'<p>Sem produção para os filtros escolhidos.</p>';
+  const cs=clusters(D.spc,R),mx=Math.max(...cs.map(c=>c.p),.0001);
+  const gs=[0,1].map(g=>{const o={g,n:0,acc:0,alta:0,aa:0,k:0};for(const c of cs)if(GC[c.c]===g){o.n+=c.n;o.acc+=c.acc;o.alta+=c.alta;o.aa+=c.aa;o.k++}o.p=pct(o.acc,o.n);o.pa=pct(o.aa,o.alta);return o});
+  const gm=Math.max(...gs.map(o=>o.p||0),.0001);
+  $('#spcGer').innerHTML=gs.filter(o=>o.k).map(o=>`<button class="gb" data-g="${o.g}" aria-pressed="${st.gr===o.g}"><span><b>Gerência SR · ${esc(GER[o.g])}</b><small> ${o.k} clusters · ${fn(o.acc)} de ${fn(o.n)}</small></span><b class="num" style="color:var(--pl)">${fp(o.p)}</b><span class="trk"><div style="width:${isNaN(o.p)?0:(o.p/gm*100).toFixed(1)}%"></div></span></button>`).join('');
+  const item=c=>`<button class="rk${c.p<s.p?' low':''}" data-c="${c.c}" title="${esc(D.cls[c.c])}: ${fn(c.acc)} de ${fn(c.n)}"><span class="nm">${esc(nice(D.cls[c.c]))}</span><span class="trk"><div style="width:${(c.p/mx*100).toFixed(1)}%"></div></span><span class="v num">${fp(c.p)}</span></button>`;
+  $('#spcRank').innerHTML=cs.length?[0,1].map(g=>{const l=cs.filter(c=>GC[c.c]===g).sort((a,b)=>b.p-a.p);return l.length?`<div class="gtit">Gerência SR · <b>${esc(GER[g])}</b></div>`+l.map(item).join(''):''}).join('')+`<p style="font-size:12.5px;color:var(--mut);margin:8px 0 0"><span style="color:var(--m)">■</span> abaixo da média da Capital (${fp(s.p)})</p>`:'<p>Sem produção para os filtros escolhidos.</p>';
   chart($('#spcFig svg'),$('#spcLg'),r=>r[1]===D.spc);
 }
 function cells(o,u,one,mx){return`<span class="cell"><b class="num">${fn(one?o.n:u.t)}</b>${one?'técnicos':'técnicos únicos'}</span><span class="cell x"><b class="num">${fn(one?o.acc:u.k)}</b>acessaram</span><span class="cell"><b class="num">${fp(o.p)}</b>adesão casa cliente<div class="trk"><div style="width:${isNaN(o.p)?0:(o.p/mx*100).toFixed(1)}%"></div></div></span><span class="cell x"><b class="num">${fp(o.pa)}</b>adesão altas</span>`}
@@ -418,8 +441,8 @@ function regList(R,P){
   rs.sort((a,b)=>(b.i===D.spc)-(a.i===D.spc)||b.s.n-a.s.n);
   const mx=Math.max(...rs.map(o=>o.s.p),.0001);
   $('#regList').innerHTML=rs.map(o=>{
-    const cs=clusters(o.i,R).sort((a,b)=>b.n-a.n),cm=Math.max(...cs.map(c=>c.p),.0001);
-    return`<details class="acc${o.i===D.spc?' spc':''}" data-r="${o.i}"${open.has(o.i)?' open':''}><summary class="rh" style="list-style:none"><span class="ch">›</span><span class="t">${esc(nice(o.n))}${o.i===D.spc?'<span class="tag">Foco</span>':''}<small>${cs.length} clusters</small></span>${cells(o.s,o.u,one,mx)}</summary><div class="cls">${cs.map(c=>{const u=uniq(x=>x[3]===c.c&&x[2]===o.i,R);return`<button class="cr" data-c="${c.c}" data-r="${o.i}"><span></span><span class="cn">${esc(nice(D.cls[c.c]))}</span>${cells(c,u,one,cm)}</button>`}).join('')}</div></details>`}).join('')||'<p>Sem produção para os filtros escolhidos.</p>';
+    const cs=clusters(o.i,R).sort((a,b)=>o.i===D.spc?(GC[a.c]-GC[b.c])||(b.n-a.n):b.n-a.n),cm=Math.max(...cs.map(c=>c.p),.0001);
+    return`<details class="acc${o.i===D.spc?' spc':''}" data-r="${o.i}"${open.has(o.i)?' open':''}><summary class="rh" style="list-style:none"><span class="ch">›</span><span class="t">${esc(nice(o.n))}${o.i===D.spc?'<span class="tag">Foco</span>':''}<small>${cs.length} clusters</small></span>${cells(o.s,o.u,one,mx)}</summary><div class="cls">${cs.map(c=>{const u=uniq(x=>x[3]===c.c&&x[2]===o.i,R);return`<button class="cr" data-c="${c.c}" data-r="${o.i}"><span></span><span class="cn">${esc(nice(D.cls[c.c]))}${o.i===D.spc?`<span class="cg">Gerência SR: ${esc(GER[GC[c.c]])}</span>`:''}</span>${cells(c,u,one,cm)}</button>`}).join('')}</div></details>`}).join('')||'<p>Sem produção para os filtros escolhidos.</p>';
 }
 
 const charts=new Map();
@@ -449,7 +472,7 @@ function closeP(){if(!st.cl)return;st.cl=null;$('#ov').classList.remove('on');do
 function panel(){
   const[c,r]=st.cl,R=range(),P=prev(),pr=x=>x[1]===r&&x[2]===c;
   const s=sum(pr,R),u=uniq(x=>x[2]===r&&x[3]===c,R),ps=P&&sum(pr,P);
-  $('#pReg').textContent=nice(D.regs[r])+' · '+label();
+  $('#pReg').textContent=nice(D.regs[r])+(r===D.spc?' · Gerência SR: '+GER[GC[c]]:'')+' · '+label();
   $('#pT').textContent='Cluster '+nice(D.cls[c]);
   $('#pMini').innerHTML=`<div>Técnicos c/ produção<b class="num">${fn(u.t)}</b></div><div>Acessaram ≥1 vez<b class="num">${fn(u.k)}</b></div><div>Adesão casa cliente<b class="num">${fp(s.p)}</b>${delta(s.p,ps&&ps.p)}</div><div>Adesão altas<b class="num">${fp(s.pa)}</b>${delta(s.pa,ps&&ps.pa)}</div>`;
   const svg=$('#pFig svg');charts.set(svg,()=>draw(svg,pr));if(!svg._ro){svg._ro=new ResizeObserver(()=>charts.get(svg)&&charts.get(svg)());svg._ro.observe(svg.parentNode)}
@@ -459,7 +482,7 @@ function panel(){
 function techTable(){
   if(!st.cl)return;const[c,r]=st.cl,[a,b]=range();
   let rows=[];
-  for(const x of D.techs){if(x[2]!==r||x[3]!==c||(st.mo>=0&&x[5]!==st.mo)||(st.pa>=0&&x[4]!==st.pa))continue;
+  for(const x of D.techs){if(x[2]!==r||x[3]!==c||!okT(x))continue;
     const s=x[10].slice(a,b+1),dp=(s.match(/[12]/g)||[]).length;if(!dp)continue;const da=(s.match(/2/g)||[]).length;
     const ul=x[10].lastIndexOf('2',b);rows.push([x[0],x[1],D.parcs[x[4]],D.mos[x[5]],dp,da,da/dp,ul])}
   const tot=rows.length;
