@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Status de Adesão Vivo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE: painel operacional, direto, foco em São Paulo Capital
+   IDEA: um funil de adesão que abre como pasta: Regional > Cluster > Técnico
+   PICTURE: barra de adesão por cluster da Capital + curva diária
+   COLOUR and TYPE: 60% branco/cinza, 30% roxo Vivo #660099, 10% magenta #E6007E; Montserrat + Inter
+   LAYOUT: faixa roxa no topo, filtros fixos, KPIs, bloco Capital, acordeão de regionais, evolução */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#140a1c);--soft:light-dark(#f4f2f7,#1f1229);--line:light-dark(#e4dfea,#33223f);--ink:light-dark(#1d1424,#f3eef7);--mut:light-dark(#6b6275,#b8aac4);--p:#660099;--pl:light-dark(#660099,#c27ae8);--pt:light-dark(#efe5f5,#2c1740);--m:#E6007E}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Montserrat,Inter,sans-serif;margin:0;text-wrap:balance}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--m);outline-offset:2px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{background:var(--p);color:#fff;padding:28px 0 30px;border-bottom:4px solid var(--m)}
+.brand{display:flex;align-items:center;gap:10px;font:800 15px Montserrat,sans-serif;opacity:.9;margin-bottom:14px}
+.brand b{font-size:26px;letter-spacing:-.5px}
+.top h1{font-size:clamp(26px,4vw,40px);line-height:1.08;font-weight:800;max-width:900px}
+.top p{margin:10px 0 0;opacity:.85;max-width:760px}
+.hb{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;font-size:13px}
+#src{background:rgba(255,255,255,.14);padding:4px 12px;border-radius:999px}
+.abtn{min-height:40px;padding:6px 16px;border-radius:999px;border:0;background:var(--m);color:#fff;font-weight:700;cursor:pointer}
+.top .hl{color:#fff;background:var(--m);padding:0 8px;border-radius:6px}
+</style>
+<header class="top"><div class="wrap">
+  <div class="brand"><b>vivo</b><span>· Report Status de Adesão consolidado</span></div>
+  <h1 id="headline">Carregando dados de adesão…</h1>
+  <p id="sub">Base: técnicos com produção em casa cliente desde 28/10/2026.</p>
+  <div class="hb"><span id="src">Carregando base…</span><button id="admBtn" class="abtn">Atualizar base</button></div>
+</div></header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding-block:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-weight:500;font-size:14px}
+.chip[aria-pressed=true]{background:var(--p);border-color:var(--p);color:#fff}
+.fld{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+.fld select{min-height:40px;font-size:15px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 10px;max-width:220px}
+@media(max-width:700px){.bar{position:static}}
+</style>
+<nav class="bar" aria-label="Filtros"><div class="wrap">
+  <div class="chips" id="per" role="group" aria-label="Período">
+    <button class="chip" data-p="1" aria-pressed="true">Último dia</button>
+    <button class="chip" data-p="7" aria-pressed="false">7 dias</button>
+    <button class="chip" data-p="30" aria-pressed="false">30 dias</button>
+    <button class="chip" data-p="all" aria-pressed="false">Todo o piloto</button>
+  </div>
+  <label class="fld">Dia<select id="fDia"></select></label>
+  <label class="fld">MO<select id="fMo"><option value="-1">Todas</option></select></label>
+  <label class="fld">Parceira<select id="fPa"><option value="-1">Todas</option></select></label>
+</div></nav>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:22px 0 8px}
+.k{background:var(--soft);border-radius:14px;padding:14px 16px}
+.k span{display:block;font-size:13px;color:var(--mut)}
+.k b{display:block;font:800 clamp(22px,2.6vw,30px)/1.1 Montserrat,sans-serif;color:var(--pl);margin-top:4px}
+.k i{font-style:normal;font-size:13px;color:var(--mut)}
+.k.hot b{color:var(--m)}
+.up{color:#0a8a4a}.dn{color:var(--m)}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<main>
+<section class="wrap" aria-label="Brasil">
+  <div class="kpis" id="kpis"></div>
+  <p style="margin:2px 0 0;font-size:13px;color:var(--mut)" id="kpiNote"></p>
+</section>
+
+<style>
+.foco{background:var(--pt);margin-top:26px;padding:30px 0}
+.foco .hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px;margin-bottom:16px}
+.foco h2{font-size:clamp(24px,3vw,32px);color:var(--pl)}
+.tag{display:inline-block;background:var(--m);color:#fff;font:700 12px Inter;padding:3px 10px;border-radius:999px;vertical-align:middle;margin-left:8px}
+.fgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+.card{background:var(--bg);border-radius:16px;padding:18px;border:1px solid var(--line)}
+.card h3{font-size:16px;margin-bottom:10px}
+.rk{display:grid;grid-template-columns:minmax(0,10.5em) minmax(0,1fr) 4.2em;gap:10px;align-items:center;width:100%;padding:7px 6px;border:0;background:none;border-radius:8px;cursor:pointer;text-align:left;min-height:40px}
+.rk:hover{background:var(--soft)}
+.rk .nm{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trk{height:12px;background:var(--soft);border-radius:6px;overflow:hidden}
+.trk div{height:100%;background:var(--p);border-radius:6px}
+.rk .v{text-align:right;font-weight:700;font-size:14px}
+.rk.low .trk div{background:var(--m)}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.mini div{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:12.5px;color:var(--mut)}
+.mini b{display:block;font:800 20px Montserrat;color:var(--pl)}
+@media(max-width:860px){.fgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="foco" aria-labelledby="fT"><div class="wrap">
+  <div class="hd">
+    <h2 id="fT">São Paulo Capital <span class="tag">Foco</span></h2>
+    <span style="font-size:13px;color:var(--mut)">Clique num cluster para ver os técnicos</span>
+  </div>
+  <div class="fgrid">
+    <div class="card"><h3>Adesão casa cliente por cluster</h3><div class="mini" id="spcMini"></div><div id="spcRank"></div></div>
+    <div class="card"><h3>Evolução diária · São Paulo Capital</h3><div class="fig" id="spcFig"><svg></svg></div><div class="lg" id="spcLg"></div></div>
+  </div>
+</div></section>
+
+<style>
+.regs{padding:34px 0 10px}
+.regs h2{font-size:clamp(22px,2.6vw,28px);margin-bottom:4px}
+.regs .lead{color:var(--mut);margin:0 0 16px}
+.acc{border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.acc.spc{border-color:var(--m);border-width:2px}
+.rh{display:grid;grid-template-columns:28px minmax(0,1.6fr) repeat(4,minmax(0,1fr));gap:10px;align-items:center;width:100%;padding:12px 14px;background:var(--bg);border:0;cursor:pointer;text-align:left;min-height:56px}
+.rh:hover{background:var(--soft)}
+.rh .ch{width:24px;height:24px;border-radius:50%;background:var(--pt);color:var(--pl);display:grid;place-items:center;font-weight:800;transition:transform .2s}
+.acc[open] .rh .ch{transform:rotate(90deg)}
+.rh .t{font:700 15.5px Montserrat}
+.rh small{display:block;color:var(--mut);font-size:12px;font-weight:400;font-family:Inter}
+.cell{font-size:13px;color:var(--mut)}.cell b{display:block;color:var(--ink);font-size:16px}
+.cell .trk{height:6px;margin-top:4px}
+.cls{background:var(--soft);padding:6px 14px 12px}
+.cr{display:grid;grid-template-columns:28px minmax(0,1.6fr) repeat(4,minmax(0,1fr));gap:10px;align-items:center;width:100%;padding:9px 0;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer;text-align:left;min-height:48px}
+.cr:last-child{border-bottom:0}
+.cr:hover .cn{color:var(--m)}
+.cn{font-weight:600}
+.cn::before{content:"Cluster ";color:var(--mut);font-weight:400}
+@media(max-width:700px){.rh,.cr{grid-template-columns:24px minmax(0,1fr) minmax(0,1fr)}.rh .x,.cr .x{display:none}}
+</style>
+<section class="wrap regs" aria-labelledby="rT">
+  <h2 id="rT">Regionais e clusters</h2>
+  <p class="lead">Abra uma regional para ver seus clusters. São Paulo Capital vem sempre primeiro.</p>
+  <div id="regList"></div>
+</section>
+
+<style>
+.evo{padding:26px 0 40px}
+.evo h2{font-size:clamp(22px,2.6vw,28px)}
+.lg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:8px}
+.lg i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+</style>
+<section class="wrap evo" aria-labelledby="eT">
+  <h2 id="eT">Evolução diária · Brasil</h2>
+  <p class="lead" style="color:var(--mut);margin:4px 0 12px">% de técnicos que acessaram a ferramenta no dia, entre os que produziram em casa cliente e entre os que produziram altas. A faixa clara marca o período selecionado.</p>
+  <div class="card"><div class="fig" id="brFig" style="min-height:320px"><svg></svg></div><div class="lg" id="brLg"></div></div>
+</section>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(20,6,30,.55);z-index:20;display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
+.ov.on{display:flex}
+.pn{background:var(--bg);border-radius:18px;width:min(1040px,100%);padding:22px;border-top:6px solid var(--p)}
+.pn .hd{display:flex;justify-content:space-between;gap:12px;align-items:start}
+.pn h2{font-size:clamp(22px,3vw,30px);color:var(--pl)}
+.x0{min-width:44px;min-height:44px;border-radius:50%;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-size:20px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 8px}
+.tools input{min-height:42px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:6px 12px;background:var(--bg);flex:1 1 220px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mut);font-size:12.5px;padding:8px;border-bottom:2px solid var(--line);cursor:pointer;white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line)}
+td.r,th.r{text-align:right}
+.st{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.st.ok{background:var(--pt);color:var(--pl)}.st.no{background:color-mix(in srgb,var(--m) 14%,transparent);color:var(--m)}
+.tw{max-height:56vh;overflow:auto}
+</style>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="pT"><div class="pn">
+  <div class="hd"><div><div style="color:var(--mut);font-size:13px" id="pReg"></div><h2 id="pT"></h2></div><button class="x0" id="pX" aria-label="Fechar">×</button></div>
+  <div class="mini" id="pMini" style="margin-top:14px;grid-template-columns:repeat(4,minmax(0,1fr))"></div>
+  <div class="fig" id="pFig" style="min-height:220px"><svg></svg></div>
+  <div class="tools">
+    <input id="pQ" type="search" placeholder="Buscar técnico, RE ou parceira">
+    <div class="chips" id="pF"><button class="chip" data-f="all" aria-pressed="true">Todos</button><button class="chip" data-f="no" aria-pressed="false">Não acessaram</button><button class="chip" data-f="ok" aria-pressed="false">Acessaram</button></div>
+  </div>
+  <div class="tw"><table class="stack"><thead><tr><th data-s="1">Técnico</th><th data-s="0">RE</th><th data-s="2">Parceira</th><th data-s="3">MO</th><th class="r" data-s="4">Dias c/ produção</th><th class="r" data-s="5">Dias c/ acesso</th><th class="r" data-s="6">% adesão</th><th data-s="7">Último acesso</th></tr></thead><tbody id="pB"></tbody></table></div>
+  <p style="font-size:12.5px;color:var(--mut);margin:10px 0 0" id="pN"></p>
+</div></div>
+
+
+<style>
+.steps{margin:6px 0 16px;padding-left:20px;color:var(--mut)}
+.steps li{margin:4px 0}
+.drop{display:block;border:2px dashed var(--pl);border-radius:14px;padding:22px;text-align:center;background:var(--pt);cursor:pointer}
+.drop input{display:block;margin:10px auto 0;font-size:15px;max-width:100%}
+.af{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:14px 0}
+.af label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.af input{min-height:42px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--bg)}
+.pbar{height:10px;border-radius:5px;background:var(--soft);overflow:hidden;margin:10px 0 4px}
+.pbar div{height:100%;width:0;background:var(--p);transition:width .3s}
+.msg{font-size:14px;min-height:1.5em}
+.msg.err{color:var(--m);font-weight:600}
+.pub{min-height:46px;padding:8px 22px;border-radius:999px;border:0;background:var(--p);color:#fff;font-weight:700;cursor:pointer;font-size:15px}
+.pub:disabled{opacity:.45;cursor:not-allowed}
+</style>
+<div class="ov" id="ovA" role="dialog" aria-modal="true" aria-labelledby="aT"><div class="pn">
+  <div class="hd"><div><div style="color:var(--mut);font-size:13px">Precisa do token do GitHub para publicar</div><h2 id="aT">Atualizar base de dados</h2></div><button class="x0" id="aX" aria-label="Fechar">×</button></div>
+  <ol class="steps">
+    <li>Escolha o arquivo Excel do report (precisa ter a aba <b>BASE_PLANTA_CONSOLIDADA</b>). O arquivo é lido aqui no seu navegador; ele não é enviado inteiro.</li>
+    <li>Confira o resumo que aparece (último dia, técnicos e adesão).</li>
+    <li>Clique em <b>Publicar para todos</b>. O GitHub leva cerca de 1 minuto para colocar a base nova no ar.</li>
+  </ol>
+  <label class="drop">Arquivo .xlsx do report<input type="file" id="aFile" accept=".xlsx,.xlsm,.xlsb,.csv"></label>
+  <div class="af"><label>Dados atualizados até<input type="date" id="aDate"></label><label style="flex:1 1 260px">Token do GitHub (fica salvo só neste navegador)<input type="password" id="aTok" autocomplete="off" placeholder="github_pat_…"></label></div>
+  <div class="pbar"><div id="aBar"></div></div>
+  <div class="msg" id="aMsg">Nenhum arquivo escolhido.</div>
+  <div class="mini" id="aPrev" style="margin-top:12px;grid-template-columns:repeat(4,minmax(0,1fr))"></div>
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:6px"><button class="pub" id="aPub" disabled>Publicar para todos</button><span class="msg" id="aLast"></span></div>
+</div></div>
+<script type="text/plain" id="wkSrc">// Turns the rows of BASE_PLANTA_CONSOLIDADA into the compact dataset used by the page.
+function buildData(rows, atualizado) {
+  const H = rows.findIndex(r => r && r.includes('DT_REF') && r.includes('RE_TECNICO'));
+  if (H < 0) throw new Error('Não encontrei as colunas DT_REF e RE_TECNICO. Confira se a aba BASE_PLANTA_CONSOLIDADA está na planilha.');
+  const h = rows[H].map(x => String(x == null ? '' : x).trim());
+  const need = ['DT_REF','RE_TECNICO','NOME','REGIONAL','CLUSTER','MO','PARCEIRA','ACESSO_VIVO+','FLAG_ACESSO','FLAG_APTO_ALTA','FLAG_INICIO'];
+  const c = {}; for (const n of need) { c[n] = h.indexOf(n); if (c[n] < 0) throw new Error('Coluna ausente na base: ' + n); }
+  const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
+  const day = v => {
+    if (v == null || v === '') return null;
+    if (typeof v === 'number') { const d = new Date(Math.round((v - 25569) * 86400000)); return d.toISOString().slice(0, 10); }
+    if (v instanceof Date) return new Date(v.getTime() - v.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const s = String(v).trim(); let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[0];
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+    return null;
+  };
+  const txt = v => v == null ? '' : String(v).trim();
+  const recs = [];
+  for (let i = H + 1; i < rows.length; i++) {
+    const r = rows[i]; if (!r) continue;
+    if (num(r[c.FLAG_INICIO]) !== 1) continue;
+    const reg = txt(r[c.REGIONAL]); if (!reg) continue;
+    const dt = day(r[c.DT_REF]); if (!dt) continue;
+    recs.push([dt, reg, txt(r[c.CLUSTER]) || 'SEM CLUSTER', txt(r[c.MO]) || 'N/D', txt(r[c.PARCEIRA]) || 'N/D',
+      txt(r[c.RE_TECNICO]), txt(r[c.NOME]), num(r[c.FLAG_ACESSO]) === 1 ? 1 : 0, num(r[c.FLAG_APTO_ALTA]) === 1 ? 1 : 0, num(r[c['ACESSO_VIVO+']])]);
+  }
+  if (!recs.length) throw new Error('Nenhuma linha com FLAG_INICIO = 1 e regional preenchida.');
+  const uniq = k => [...new Set(recs.map(r => r[k]))].sort();
+  const dates = uniq(0), regs = uniq(1), cls = uniq(2), mos = uniq(3), parcs = uniq(4);
+  const idx = a => new Map(a.map((x, i) => [x, i]));
+  const Di = idx(dates), Ri = idx(regs), Ci = idx(cls), Mi = idx(mos), Pi = idx(parcs);
+  const g = new Map(), T = new Map();
+  const title = s => s.toLowerCase().replace(/(^|[^\p{L}])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  for (const r of recs) {
+    const di = Di.get(r[0]), ri = Ri.get(r[1]), ci = Ci.get(r[2]), mi = Mi.get(r[3]), pi = Pi.get(r[4]);
+    const k = di + '|' + ri + '|' + ci + '|' + mi + '|' + pi;
+    let a = g.get(k); if (!a) g.set(k, a = [di, ri, ci, mi, pi, 0, 0, 0, 0, 0]);
+    a[5]++; a[6] += r[7]; a[7] += r[8]; a[8] += r[7] & r[8]; a[9] += r[9];
+    let t = T.get(r[5]);
+    if (!t) T.set(r[5], t = { re: r[5], di: -1, act: new Array(dates.length).fill('0'), dias: 0, acc: 0, n: 0, ult: -1 });
+    if (di >= t.di) { t.di = di; t.nome = r[6]; t.ri = ri; t.ci = ci; t.pi = pi; t.mi = mi; }
+    t.dias++; t.acc += r[7]; t.n += r[9];
+    t.act[di] = r[7] ? '2' : (t.act[di] === '2' ? '2' : '1');
+    if (r[7] && di > t.ult) t.ult = di;
+  }
+  const agg = [...g.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]);
+  const techs = [...T.values()].sort((a, b) => a.re < b.re ? -1 : 1)
+    .map(t => [t.re, title(t.nome || ''), t.ri, t.ci, t.pi, t.mi, t.dias, t.acc, t.n, t.ult, t.act.join('')]);
+  return { dates, regs, cls, mos, parcs, agg, techs, atualizado };
+}
+
+onmessage = async e => {
+  try {
+    postMessage({ p: 'Abrindo o arquivo…', w: 15 });
+    importScripts('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+    const isCsv = /\.csv$/i.test(e.data.name);
+    postMessage({ p: 'Lendo a aba BASE_PLANTA_CONSOLIDADA (pode levar até 1 minuto)…', w: 30 });
+    const wb = isCsv ? XLSX.read(new TextDecoder().decode(e.data.buf), { type: 'string', dense: true, raw: true })
+      : XLSX.read(e.data.buf, { type: 'array', sheets: ['BASE_PLANTA_CONSOLIDADA'], dense: true });
+    const ws = wb.Sheets['BASE_PLANTA_CONSOLIDADA'] || wb.Sheets[wb.SheetNames[0]];
+    if (!ws) throw new Error('A aba BASE_PLANTA_CONSOLIDADA não foi encontrada no arquivo.');
+    postMessage({ p: 'Convertendo linhas…', w: 60 });
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+    postMessage({ p: 'Calculando adesão por regional e cluster…', w: 80 });
+    const d = buildData(rows, e.data.atualizado);
+    postMessage({ ok: true, json: JSON.stringify(d), linhas: rows.length });
+  } catch (err) { postMessage({ err: String(err && err.message || err) }); }
+};
+</script>
+
+<footer style="background:var(--p);color:#fff;padding:18px 0;font-size:13px"><div class="wrap" id="foot">Fonte: VIVO Report Status de Adesão consolidado (BASE_PLANTA_CONSOLIDADA).</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=(a,b)=>b?a/b:NaN;
+const fp=v=>isNaN(v)?'–':(v*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+const fn=v=>v.toLocaleString('pt-BR');
+const fd=s=>s.slice(8,10)+'/'+s.slice(5,7);
+const SPC='SAO PAULO CAPITAL';
+const nice=s=>s.toLowerCase().replace(/(^|\s|\/)(\S)/g,(m,a,b)=>a+b.toUpperCase()).replace(/\bSao\b/g,'São').replace(/\bAbc\b/,'ABC').replace(/\bSe\b/,'Sé').replace(/\bSto\b/,'Sto.');
+let D,st={p:'1',end:0,mo:-1,pa:-1,cl:null,f:'all',q:'',sort:6,dir:1};
+
+let inited=false;
+function setData(d,label){D=d;$('#src').textContent=label;if(!inited){inited=true;init()}else{closeP();st.end=D.dates.length-1;fillSel();render()}}
+fetch('data.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>setData(d,'Dados atualizados até '+d.atualizado+(d.enviadoEm?' · publicado em '+d.enviadoEm:''))).catch(()=>{$('#headline').textContent='Não foi possível carregar os dados (data.json).'});
+addEventListener('hashchange',()=>{if(location.hash==='#atualizar')openA()});
+function fillSel(){
+  $('#fDia').innerHTML=D.dates.map((x,i)=>`<option value="${i}">${fd(x)}/${x.slice(0,4)}</option>`).reverse().join('');
+  $('#fMo').innerHTML='<option value="-1">Todas</option>'+D.mos.map((x,i)=>`<option value="${i}">${esc(x)}</option>`).join('');st.mo=-1;
+  $('#fPa').innerHTML='<option value="-1">Todas</option>'+D.parcs.map((x,i)=>[x,i]).sort((a,b)=>a[0].localeCompare(b[0])).map(([x,i])=>`<option value="${i}">${esc(x)}</option>`).join('');st.pa=-1;
+  D.spc=D.regs.indexOf(SPC);
+  $('#foot').textContent=`Fonte: VIVO Report Status de Adesão consolidado · dados atualizados até ${D.atualizado} (último dia com produção: ${fd(D.dates.at(-1))}) · ${fn(D.techs.length)} técnicos na base desde ${fd(D.dates[0])}.`;
+}
+function init(){
+  st.end=D.dates.length-1;fillSel();
+  $('#admBtn').onclick=openA;$('#aX').onclick=closeA;$('#ovA').onclick=e=>{if(e.target.id==='ovA')closeA()};
+  $('#aFile').onchange=readFile;$('#aPub').onclick=publish;
+  try{$('#aTok').value=localStorage.getItem('ghTok')||''}catch(e){}
+  if(location.hash==='#atualizar')openA();
+  $('#per').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.p=b.dataset.p;for(const c of $('#per').children)c.setAttribute('aria-pressed',c===b);render()};
+  $('#fDia').onchange=e=>{st.end=+e.target.value;render()};
+  $('#fMo').onchange=e=>{st.mo=+e.target.value;render()};
+  $('#fPa').onchange=e=>{st.pa=+e.target.value;render()};
+  $('#regList').onclick=e=>{const c=e.target.closest('[data-c]');if(c)openCl(+c.dataset.c,+c.dataset.r)};
+  $('#spcRank').onclick=e=>{const c=e.target.closest('[data-c]');if(c)openCl(+c.dataset.c,D.spc)};
+  $('#pX').onclick=closeP;$('#ov').onclick=e=>{if(e.target.id==='ov')closeP()};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeP();closeA()}});
+  $('#pQ').oninput=e=>{st.q=e.target.value.toLowerCase();techTable()};
+  $('#pF').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.f=b.dataset.f;for(const c of $('#pF').children)c.setAttribute('aria-pressed',c===b);techTable()};
+  document.querySelector('.pn thead').onclick=e=>{const t=e.target.closest('th');if(!t)return;const s=+t.dataset.s;st.dir=st.sort===s?-st.dir:(s>=4?-1:1);st.sort=s;techTable()};
+  render();
+}
+
+let pend=null;const REPO='OlhoVivoABC/olhovivo-abcmogi',FILE='data.json';
+function openA(){$('#ovA').classList.add('on');document.body.style.overflow='hidden';if(!$('#aDate').value){const t=new Date();$('#aDate').value=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
+  $('#aLast').textContent=D&&D.enviadoEm?'Última publicação: '+D.enviadoEm+' (dados até '+D.atualizado+').':'Base atual: dados até '+(D?D.atualizado:'–')+'.';$('#aX').focus()}
+function closeA(){$('#ovA').classList.remove('on');if(!st.cl)document.body.style.overflow='';if(location.hash==='#atualizar')history.replaceState(null,'',location.pathname+location.search)}
+function amsg(t,w,err){$('#aMsg').textContent=t;$('#aMsg').className='msg'+(err?' err':'');if(w!=null)$('#aBar').style.width=w+'%'}
+function readFile(){
+  const f=$('#aFile').files[0];if(!f)return;pend=null;$('#aPub').disabled=true;$('#aPrev').innerHTML='';
+  const dv=$('#aDate').value;const at=dv?dv.slice(8,10)+'/'+dv.slice(5,7)+'/'+dv.slice(0,4):'';
+  amsg('Carregando '+f.name+' ('+(f.size/1048576).toFixed(1)+' MB)…',5);
+  f.arrayBuffer().then(buf=>{
+    const w=new Worker(URL.createObjectURL(new Blob([$('#wkSrc').textContent],{type:'text/javascript'})));
+    w.onmessage=e=>{const m=e.data;if(m.p){amsg(m.p,m.w);return}w.terminate();
+      if(m.err){amsg('Erro: '+m.err,0,true);return}
+      const d=JSON.parse(m.json);pend={json:m.json,d};
+      const L=d.dates.length-1;let n=0,a=0;for(const r of d.agg)if(r[0]===L){n+=r[5];a+=r[6]}
+      $('#aPrev').innerHTML=`<div>Período<b class="num">${fd(d.dates[0])}–${fd(d.dates[L])}</b></div><div>Técnicos no último dia<b class="num">${fn(n)}</b></div><div>Adesão no último dia<b class="num">${fp(a/n)}</b></div><div>Regionais · clusters<b class="num">${d.regs.length} · ${d.cls.length}</b></div>`;
+      amsg('Arquivo lido ('+fn(m.linhas)+' linhas). Confira o resumo e publique.',100);$('#aPub').disabled=false};
+    w.onerror=()=>{amsg('Não foi possível ler o arquivo neste navegador. Tente pelo Chrome ou Edge no computador.',0,true)};
+    w.postMessage({buf,name:f.name,atualizado:at},[buf]);
+  }).catch(()=>amsg('Não foi possível abrir o arquivo.',0,true));
+}
+function b64(str){const by=new TextEncoder().encode(str);let bin='';for(let i=0;i<by.length;i+=0x8000)bin+=String.fromCharCode.apply(null,by.subarray(i,i+0x8000));return btoa(bin)}
+async function publish(){
+  if(!pend)return;const tok=$('#aTok').value.trim();if(!tok){amsg('Cole o token do GitHub para publicar.',null,true);$('#aTok').focus();return}
+  try{localStorage.setItem('ghTok',tok)}catch(e){}
+  $('#aPub').disabled=true;
+  const dv=$('#aDate').value;pend.d.atualizado=dv?dv.slice(8,10)+'/'+dv.slice(5,7)+'/'+dv.slice(0,4):pend.d.atualizado;
+  const now=new Date();pend.d.enviadoEm=now.toLocaleDateString('pt-BR')+' '+now.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const url='https://api.github.com/repos/'+REPO+'/contents/'+FILE,H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
+  try{
+    amsg('Conectando ao GitHub…',20);
+    const g=await fetch(url+'?ref=main',{headers:H,cache:'no-store'});
+    if(g.status===401||g.status===403)throw new Error('token sem permissão (precisa de "Contents: Read and write" no repositório '+REPO+')');
+    const sha=g.ok?(await g.json()).sha:undefined;
+    amsg('Enviando a base…',60);
+    const r=await fetch(url,{method:'PUT',headers:H,body:JSON.stringify({message:'Atualiza base de adesão – dados até '+pend.d.atualizado,content:b64(JSON.stringify(pend.d)),branch:'main',sha})});
+    if(r.status===401)throw new Error('token inválido ou expirado');if(r.status===403||r.status===404)throw new Error('o token não tem acesso de escrita ao repositório '+REPO);if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error((j.message||('erro '+r.status)))}
+    setData(pend.d,'Dados atualizados até '+pend.d.atualizado+' · publicado em '+pend.d.enviadoEm);pend=null;
+    amsg('Publicado! Em cerca de 1 minuto todos que abrirem o link veem a base nova.',100);$('#aLast').textContent='Última publicação: '+D.enviadoEm+'.';
+  }catch(e){amsg('Falha ao publicar: '+(e&&e.message||e)+'.',null,true);$('#aPub').disabled=false}
+}
+function range(end=st.end){const n=st.p==='all'?end+1:+st.p;return[Math.max(0,end-n+1),end]}
+const okF=r=>(st.mo<0||r[3]===st.mo)&&(st.pa<0||r[4]===st.pa);
+function sum(pred,[a,b]){const o={n:0,acc:0,alta:0,aa:0};for(const r of D.agg)if(r[0]>=a&&r[0]<=b&&okF(r)&&pred(r)){o.n+=r[5];o.acc+=r[6];o.alta+=r[7];o.aa+=r[8]}o.p=pct(o.acc,o.n);o.pa=pct(o.aa,o.alta);return o}
+function uniq(pred,[a,b]){let t=0,k=0;for(const x of D.techs){if((st.mo>=0&&x[5]!==st.mo)||(st.pa>=0&&x[4]!==st.pa)||!pred(x))continue;const s=x[10].slice(a,b+1);if(/[12]/.test(s)){t++;if(s.includes('2'))k++}}return{t,k}}
+function prev(){const[a,b]=range();const n=b-a+1;return a-n>=0?[a-n,a-1]:null}
+function delta(cur,p){if(!p||isNaN(cur)||isNaN(p))return'';const d=(cur-p)*100;const c=d>=0?'up':'dn';return`<span class="${c}">${d>=0?'▲':'▼'} ${Math.abs(d).toLocaleString('pt-BR',{maximumFractionDigits:1})} p.p.</span>`}
+function label(){const[a,b]=range();return a===b?fd(D.dates[b]):`${fd(D.dates[a])} a ${fd(D.dates[b])}`}
+
+function render(){
+  const R=range(),P=prev(),all=()=>true;
+  const s=sum(all,R),u=uniq(all,R),ps=P&&sum(all,P);
+  const one=R[0]===R[1];
+  $('#kpis').innerHTML=[
+    [one?'Técnicos em casa cliente':'Técnicos únicos c/ produção',fn(one?s.n:u.t),label()],
+    [one?'Acessaram a ferramenta':'Acessaram ao menos 1 vez',fn(one?s.acc:u.k),one?'':fp(pct(u.k,u.t))+' dos técnicos'],
+    ['% adesão casa cliente',fp(s.p),delta(s.p,ps&&ps.p)+(P?' vs período anterior':''),1],
+    ['% adesão em altas',fp(s.pa),delta(s.pa,ps&&ps.pa)],
+    ['Produziram altas sem acessar',fn(s.alta-s.aa),fp(pct(s.alta-s.aa,s.alta))+' das altas']
+  ].map(([l,v,i,h])=>`<div class="k${h?' hot':''}"><span>${l}</span><b class="num">${v}</b><i>${i}</i></div>`).join('');
+  $('#kpiNote').textContent=one?'':'Em períodos de vários dias, o % de adesão soma técnico-dia: acessos ÷ técnicos com produção em cada dia.';
+  const sp=sum(r=>r[1]===D.spc,R);
+  if(D.spc<0)D.spc=-99;
+  $('#headline').innerHTML=`Adesão à ferramenta em ${esc(label())}: <span class="hl">${fp(s.p)}</span> no Brasil e ${fp(sp.p)} em São Paulo Capital`;
+  $('#sub').textContent=`${fn(s.acc)} acessos entre ${fn(s.n)} ${one?'técnicos':'técnico-dias'} com produção em casa cliente. Dados atualizados até ${D.atualizado}.`;
+  spcBlock(R,P);regList(R,P);
+  chart($('#brFig svg'),$('#brLg'),all);
+  if(st.cl)panel();
+}
+function clusters(ri,R){const m={};for(const r of D.agg){if(r[1]!==ri||r[0]<R[0]||r[0]>R[1]||!okF(r))continue;const o=m[r[2]]||(m[r[2]]={c:r[2],n:0,acc:0,alta:0,aa:0});o.n+=r[5];o.acc+=r[6];o.alta+=r[7];o.aa+=r[8]}return Object.values(m).map(o=>(o.p=pct(o.acc,o.n),o.pa=pct(o.aa,o.alta),o))}
+function spcBlock(R,P){
+  const s=sum(r=>r[1]===D.spc,R),u=uniq(x=>x[2]===D.spc,R),ps=P&&sum(r=>r[1]===D.spc,P);
+  $('#spcMini').innerHTML=`<div>${R[0]===R[1]?'Técnicos':'Técnicos únicos'}<b class="num">${fn(R[0]===R[1]?s.n:u.t)}</b></div><div>Adesão casa cliente<b class="num">${fp(s.p)}</b>${delta(s.p,ps&&ps.p)}</div><div>Adesão altas<b class="num">${fp(s.pa)}</b>${delta(s.pa,ps&&ps.pa)}</div>`;
+  const cs=clusters(D.spc,R).sort((a,b)=>b.p-a.p),mx=Math.max(...cs.map(c=>c.p),.0001);
+  $('#spcRank').innerHTML=cs.length?cs.map(c=>`<button class="rk${c.p<s.p?' low':''}" data-c="${c.c}" title="${esc(D.cls[c.c])}: ${fn(c.acc)} de ${fn(c.n)}"><span class="nm">${esc(nice(D.cls[c.c]))}</span><span class="trk"><div style="width:${(c.p/mx*100).toFixed(1)}%"></div></span><span class="v num">${fp(c.p)}</span></button>`).join('')+`<p style="font-size:12.5px;color:var(--mut);margin:8px 0 0"><span style="color:var(--m)">■</span> abaixo da média da Capital (${fp(s.p)})</p>`:'<p>Sem produção para os filtros escolhidos.</p>';
+  chart($('#spcFig svg'),$('#spcLg'),r=>r[1]===D.spc);
+}
+function cells(o,u,one,mx){return`<span class="cell"><b class="num">${fn(one?o.n:u.t)}</b>${one?'técnicos':'técnicos únicos'}</span><span class="cell x"><b class="num">${fn(one?o.acc:u.k)}</b>acessaram</span><span class="cell"><b class="num">${fp(o.p)}</b>adesão casa cliente<div class="trk"><div style="width:${isNaN(o.p)?0:(o.p/mx*100).toFixed(1)}%"></div></div></span><span class="cell x"><b class="num">${fp(o.pa)}</b>adesão altas</span>`}
+function regList(R,P){
+  const one=R[0]===R[1];
+  const open=new Set([...document.querySelectorAll('#regList details[open]')].map(d=>+d.dataset.r));
+  if(!document.querySelector('#regList details'))open.add(D.spc);
+  const rs=D.regs.map((n,i)=>({i,n,s:sum(r=>r[1]===i,R),u:uniq(x=>x[2]===i,R)})).filter(o=>o.s.n);
+  rs.sort((a,b)=>(b.i===D.spc)-(a.i===D.spc)||b.s.n-a.s.n);
+  const mx=Math.max(...rs.map(o=>o.s.p),.0001);
+  $('#regList').innerHTML=rs.map(o=>{
+    const cs=clusters(o.i,R).sort((a,b)=>b.n-a.n),cm=Math.max(...cs.map(c=>c.p),.0001);
+    return`<details class="acc${o.i===D.spc?' spc':''}" data-r="${o.i}"${open.has(o.i)?' open':''}><summary class="rh" style="list-style:none"><span class="ch">›</span><span class="t">${esc(nice(o.n))}${o.i===D.spc?'<span class="tag">Foco</span>':''}<small>${cs.length} clusters</small></span>${cells(o.s,o.u,one,mx)}</summary><div class="cls">${cs.map(c=>{const u=uniq(x=>x[3]===c.c&&x[2]===o.i,R);return`<button class="cr" data-c="${c.c}" data-r="${o.i}"><span></span><span class="cn">${esc(nice(D.cls[c.c]))}</span>${cells(c,u,one,cm)}</button>`}).join('')}</div></details>`}).join('')||'<p>Sem produção para os filtros escolhidos.</p>';
+}
+
+const charts=new Map();
+function chart(svg,lg,pred){
+  charts.set(svg,()=>draw(svg,pred));
+  if(!svg._ro){svg._ro=new ResizeObserver(()=>charts.get(svg)());svg._ro.observe(svg.parentNode)}
+  lg.innerHTML='<span><i style="background:#660099"></i>% adesão casa cliente</span><span><i style="background:#E6007E"></i>% adesão em altas</span>';
+  draw(svg,pred);
+}
+function draw(svg,pred){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const n=D.dates.length,ser=D.dates.map((_,i)=>sum(pred,[i,i]));
+  const L=40,Rt=12,T=14,B=26,iw=W-L-Rt,ih=H-T-B;
+  const vals=ser.flatMap(o=>[o.p,o.pa]).filter(v=>!isNaN(v));const top=Math.max(.2,Math.ceil(Math.max(...vals,0)*5)/5);
+  const x=i=>L+(n<2?0:i*iw/(n-1)),y=v=>T+ih-(v/top)*ih;
+  const line=(k,c)=>{let d='',pen=false;ser.forEach((o,i)=>{const v=o[k];if(isNaN(v)||!o.n){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});return`<path d="${d}" fill="none" stroke="${c}" stroke-width="2.4" stroke-linejoin="round"/>`};
+  const [a,b]=range();let g=`<rect x="${x(a)-3}" y="${T}" width="${Math.max(6,x(b)-x(a)+6)}" height="${ih}" fill="#660099" opacity=".08" rx="4"/>`;
+  for(let k=0;k<=4;k++){const v=top*k/4;g+=`<line x1="${L}" x2="${W-Rt}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${Math.round(v*100)}%</text>`}
+  const step=Math.ceil(n/(W<520?4:9));for(let i=0;i<n;i+=step)g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".6">${fd(D.dates[i])}</text>`;
+  g+=line('p','#660099')+line('pa','#E6007E');
+  const e=ser[b];if(e&&e.n)g+=`<circle cx="${x(b)}" cy="${y(e.p)}" r="4.5" fill="#660099"/><text x="${Math.min(x(b),W-Rt-40)}" y="${y(e.p)-9}" font-size="12" font-weight="700" fill="currentColor">${fp(e.p)}</text>`;
+  svg.innerHTML=g;svg.style.color='var(--ink)';
+}
+
+function openCl(c,r){st.cl=[c,r];st.q='';$('#pQ').value='';panel();$('#ov').classList.add('on');document.body.style.overflow='hidden';$('#pX').focus()}
+function closeP(){if(!st.cl)return;st.cl=null;$('#ov').classList.remove('on');document.body.style.overflow='';charts.delete($('#pFig svg'))}
+function panel(){
+  const[c,r]=st.cl,R=range(),P=prev(),pr=x=>x[1]===r&&x[2]===c;
+  const s=sum(pr,R),u=uniq(x=>x[2]===r&&x[3]===c,R),ps=P&&sum(pr,P);
+  $('#pReg').textContent=nice(D.regs[r])+' · '+label();
+  $('#pT').textContent='Cluster '+nice(D.cls[c]);
+  $('#pMini').innerHTML=`<div>Técnicos c/ produção<b class="num">${fn(u.t)}</b></div><div>Acessaram ≥1 vez<b class="num">${fn(u.k)}</b></div><div>Adesão casa cliente<b class="num">${fp(s.p)}</b>${delta(s.p,ps&&ps.p)}</div><div>Adesão altas<b class="num">${fp(s.pa)}</b>${delta(s.pa,ps&&ps.pa)}</div>`;
+  const svg=$('#pFig svg');charts.set(svg,()=>draw(svg,pr));if(!svg._ro){svg._ro=new ResizeObserver(()=>charts.get(svg)&&charts.get(svg)());svg._ro.observe(svg.parentNode)}
+  requestAnimationFrame(()=>draw(svg,pr));
+  techTable();
+}
+function techTable(){
+  if(!st.cl)return;const[c,r]=st.cl,[a,b]=range();
+  let rows=[];
+  for(const x of D.techs){if(x[2]!==r||x[3]!==c||(st.mo>=0&&x[5]!==st.mo)||(st.pa>=0&&x[4]!==st.pa))continue;
+    const s=x[10].slice(a,b+1),dp=(s.match(/[12]/g)||[]).length;if(!dp)continue;const da=(s.match(/2/g)||[]).length;
+    const ul=x[10].lastIndexOf('2',b);rows.push([x[0],x[1],D.parcs[x[4]],D.mos[x[5]],dp,da,da/dp,ul])}
+  const tot=rows.length;
+  if(st.f==='no')rows=rows.filter(o=>!o[5]);if(st.f==='ok')rows=rows.filter(o=>o[5]);
+  if(st.q)rows=rows.filter(o=>(o[0]+' '+o[1]+' '+o[2]).toLowerCase().includes(st.q));
+  const k=st.sort;rows.sort((p,q)=>(typeof p[k]==='string'?p[k].localeCompare(q[k]):p[k]-q[k])*st.dir);
+  $('#pB').innerHTML=rows.map(o=>`<tr><td>${esc(o[1])}</td><td class="num">${esc(o[0])}</td><td>${esc(o[2])}</td><td>${esc(o[3])}</td><td class="r num">${o[4]}</td><td class="r num">${o[5]}</td><td class="r"><span class="st ${o[5]?'ok':'no'}">${fp(o[6])}</span></td><td class="num">${o[7]>=0?fd(D.dates[o[7]]):'Nunca'}</td></tr>`).join('')||'<tr><td colspan="8">Nenhum técnico com esses filtros.</td></tr>';
+  $('#pN').textContent=`${rows.length} de ${tot} técnicos com produção no período. "Último acesso" considera todo o piloto até o dia selecionado. Clique no título da coluna para ordenar.`;
+}
+}
+</script>
+</body>
+</html>
